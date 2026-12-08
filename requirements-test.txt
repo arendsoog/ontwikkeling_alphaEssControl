@@ -1,9 +1,10 @@
 -r requirements.txt
-# Pins the Home Assistant version the tests run against (0.13.370 =
-# homeassistant 2026.10.0b4, needs Python 3.14 -- see
+# Pins the Home Assistant version the tests run against (0.13.375 =
+# homeassistant 2026.10.4, needs Python 3.14 -- see
 # .devcontainer/devcontainer.json). scripts/setup then puts the dev
 # environment itself on the matching stable release (HA_VERSION there).
-# Bump both together to follow HA.
-pytest-homeassistant-custom-component==0.13.370
+# Bump both together to follow HA; the weekly ha-latest.yaml workflow
+# runs the tests on the newest release of this package and says when.
+pytest-homeassistant-custom-component==0.13.375
 pytest-cov
 ruff

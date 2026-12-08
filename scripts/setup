@@ -13,7 +13,7 @@ bash scripts/trust-local-ca
 # The stable Home Assistant release the dev environment runs, same as
 # production. The test package (requirements-test.txt) can lag behind on
 # a beta of it; installing HA on top keeps dev on the real release.
-HA_VERSION=2026.10.0
+HA_VERSION=2026.10.4
 
 python3 -m pip install --upgrade pip
 pip3 install -r requirements-test.txt
