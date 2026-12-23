@@ -39,6 +39,7 @@ from custom_components.alpha_ess_local.const import (
     CONF_PERSIST_DAILY_CHARGE_LIMIT,
     CONF_USABLE_BATTERY_CAPACITY,
     DOMAIN,
+    PLAN_MAX_AGE,
     PLAN_WAIT,
 )
 from custom_components.alpha_ess_local.data import Charge, Day, Earning, FiveMin, Hour
@@ -2188,6 +2189,70 @@ async def test_dispatch_follows_a_plan_on_yesterdays_prices_later_on(hass: HomeA
 
     assert decision.param.mode == DispatchMode.STATE_OF_CHARGE_CONTROL
     client.async_set_dispatch_param.assert_awaited_once()
+
+
+async def _safe_default_param(hass: HomeAssistant):
+    """What the dispatch writes with no plan at all (the safe default)."""
+    coordinator, _, _ = _plan_wait_setup(hass, Day())
+    return (await coordinator._async_update_data()).param
+
+
+async def test_dispatch_does_not_follow_yesterdays_plan(hass: HomeAssistant, freezer, caplog):
+    """The planning failed after midnight: yesterday's grid charge at this
+    hour isn't repeated at today's prices -- the safe default instead."""
+    freezer.move_to("2024-01-15 03:05:00")
+    now = dt_util.now()
+    old = _schedule_day_with_hour(now.hour, charge=Charge.CHARGING_ON_GRID, cutoff_soc=740)
+    old.planned_at = now - timedelta(days=1)
+    coordinator, client, _ = _plan_wait_setup(hass, old)
+
+    assert await coordinator._async_update_data() is None  # first the usual wait
+    freezer.tick(PLAN_WAIT)
+    decision = await coordinator._async_update_data()
+
+    assert decision.param.mode != DispatchMode.STATE_OF_CHARGE_CONTROL
+    assert decision.param == await _safe_default_param(hass)
+    assert "too old to follow, using the safe default" in caplog.text
+
+
+async def test_dispatch_does_not_follow_a_plan_older_than_the_max_age(
+    hass: HomeAssistant, freezer, caplog
+):
+    freezer.move_to("2024-01-15 14:05:00")
+    now = dt_util.now()
+    old = _schedule_day_with_hour(now.hour, charge=Charge.CHARGING_ON_GRID, cutoff_soc=740)
+    old.planned_at = now - PLAN_MAX_AGE - timedelta(minutes=1)
+    coordinator, _, schedule_coordinator = _plan_wait_setup(hass, old)
+    freezer.tick(PLAN_WAIT)
+    coordinator._plan_wait_since = dt_util.now() - PLAN_WAIT
+
+    decision = await coordinator._async_update_data()
+    assert decision.param == await _safe_default_param(hass)
+    assert caplog.text.count("too old to follow") == 1
+
+    # The planning works again: the plan is followed.
+    new = _schedule_day_with_hour(now.hour, charge=Charge.CHARGING_ON_GRID, cutoff_soc=740)
+    new.planned_at = dt_util.now()
+    schedule_coordinator.data = {"today": new}
+    decision = await coordinator._async_update_data()
+
+    assert decision.param.mode == DispatchMode.STATE_OF_CHARGE_CONTROL
+    assert decision.param.cutoff_soc == 740
+    assert "following the plan again" in caplog.text
+
+
+async def test_dispatch_follows_a_plan_just_under_the_max_age(hass: HomeAssistant, freezer):
+    freezer.move_to("2024-01-15 14:05:00")
+    now = dt_util.now()
+    day = _schedule_day_with_hour(now.hour, charge=Charge.CHARGING_ON_GRID, cutoff_soc=740)
+    day.planned_at = now - PLAN_MAX_AGE + timedelta(minutes=1)
+    coordinator, _, _ = _plan_wait_setup(hass, day)
+    coordinator._plan_wait_since = now - PLAN_WAIT
+
+    decision = await coordinator._async_update_data()
+
+    assert decision.param.mode == DispatchMode.STATE_OF_CHARGE_CONTROL
+    assert decision.param.cutoff_soc == 740
 
 
 async def test_record_dispatch_logs_only_the_grid_charge_power(hass: HomeAssistant):
