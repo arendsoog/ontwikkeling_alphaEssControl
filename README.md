@@ -198,6 +198,8 @@ The screenshots show the dashboard in Dutch.
 
 A battery's built-in logic is simple: charge from the sun, use it at night. On a dynamic contract that leaves money on the table. Prices change every hour, and are sometimes very high (worth buying cheap grid power for beforehand) or negative (worth using instead of exporting).
 
+![Prices, the solar forecast and house load go to the planner, which makes an hourly day plan; the dispatch carries it out on the inverter; a safety check falls back to a safe mode when the plan is too old](https://raw.githubusercontent.com/arendsoog/ontwikkeling_alphaEssControl/master/docs/images/overview.svg)
+
 **What it looks at.**
 - From the inverter, every 30 seconds over Modbus: state of charge, solar power, battery power and grid power.
 - From your other integrations: the day-ahead prices and the solar forecast.
@@ -222,6 +224,8 @@ A battery's built-in logic is simple: charge from the sun, use it at night. On a
 - **No prices:** if the price sources give nothing (for example right after a restart), it keeps the last known prices, or plans with yesterday's prices meanwhile. It replans as soon as the real prices arrive.
 - **No inverter:** if the inverter doesn't answer, it stops sampling and plans with what it last knew.
 - **No smart meter:** if the meter stops reporting, grid charging is regulated on the inverter's own grid reading.
+- **No fresh plan:** at a new hour it waits at most 2 minutes for the new plan. It doesn't follow a plan from another day or more than 2 hours old, or an hour the plan doesn't cover; then it uses the safe mode: charge from the sun only, export allowed.
+- **No Home Assistant:** every command to the inverter runs for 1 hour. If Home Assistant stops, the inverter goes back to its own mode after that hour.
 
 ## Entities and services
 
