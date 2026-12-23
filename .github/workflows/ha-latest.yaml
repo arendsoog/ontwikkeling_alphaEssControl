@@ -24,7 +24,8 @@ jobs:
       - name: Install the newest test package
         run: |
           grep -v '^pytest-homeassistant-custom-component' requirements-test.txt > requirements-newest.txt
-          pip install -r requirements-newest.txt pytest-homeassistant-custom-component
+          echo pytest-homeassistant-custom-component >> requirements-newest.txt
+          bash scripts/install-test-deps requirements-newest.txt
       - name: Home Assistant version under test
         run: |
           version=$(python -c 'import homeassistant.const as c; print(c.__version__)')

@@ -16,7 +16,7 @@ bash scripts/trust-local-ca
 HA_VERSION=2026.10.4
 
 python3 -m pip install --upgrade pip
-pip3 install -r requirements-test.txt
+bash scripts/install-test-deps
 pip3 install "homeassistant==${HA_VERSION}"
 
 bash scripts/trust-local-ca

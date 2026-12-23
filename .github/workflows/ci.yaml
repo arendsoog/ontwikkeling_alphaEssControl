@@ -22,7 +22,7 @@ jobs:
           # (requirements-test.txt) requires -- Home Assistant 2026.3+ needs 3.14.
           python-version: "3.14"
           cache: "pip"
-      - run: pip install -r requirements-test.txt
+      - run: bash scripts/install-test-deps
       - run: ruff check custom_components tests
       - run: ruff format --check custom_components tests
       - run: pytest --cov=custom_components.alpha_ess_local tests
