@@ -78,6 +78,7 @@ from .const import (
     DEFAULT_VAT_PERCENTAGE,
     DOMAIN,
     LOGGER,
+    PLAN_MAX_AGE,
     PLAN_WAIT,
     PRICE_SOURCE_YESTERDAY,
     STARTUP_GRACE,
@@ -1706,6 +1707,7 @@ class AlphaEssLocalDispatchCoordinator(DataUpdateCoordinator[dispatch.DispatchDe
         # Since when the plan isn't the one for now (see _plan_pending).
         self._started_at = dt_util.now()
         self._plan_wait_since: datetime | None = None
+        self._plan_too_old_logged = False
 
     def _plan_pending(self, day: Day | None, now: datetime) -> bool:
         """Whether to leave the inverter as it is a moment longer: the plan
@@ -1735,6 +1737,26 @@ class AlphaEssLocalDispatchCoordinator(DataUpdateCoordinator[dispatch.DispatchDe
                 PLAN_WAIT.total_seconds(),
             )
         return False
+
+    def _plan_too_old(self, day: Day | None, now: datetime) -> bool:
+        """Whether the plan is from another day or older than PLAN_MAX_AGE
+        (the planning keeps failing): following it would repeat, say,
+        yesterday's grid charge at today's prices. Logged once until a
+        fresh plan comes."""
+        too_old = (
+            day is not None
+            and day.planned_at is not None
+            and (day.planned_at.date() != now.date() or now - day.planned_at > PLAN_MAX_AGE)
+        )
+        if too_old and not self._plan_too_old_logged:
+            LOGGER.warning(
+                "dispatch: the plan is from %s -- too old to follow, using the safe default",
+                day.planned_at.strftime("%Y-%m-%d %H:%M"),
+            )
+        elif not too_old and self._plan_too_old_logged:
+            LOGGER.info("dispatch: following the plan again")
+        self._plan_too_old_logged = too_old
+        return too_old
 
     def _measured_grid_power(self, now: datetime) -> tuple[float | None, datetime | None]:
         """Measured net grid power (W, + = import) and when it was measured.
@@ -1922,7 +1944,10 @@ class AlphaEssLocalDispatchCoordinator(DataUpdateCoordinator[dispatch.DispatchDe
             # the plan for it is there.
             return self.data
 
-        if schedule_day is not None and schedule_day.valid and schedule_day.hour[now.hour].valid:
+        plan_too_old = self._plan_too_old(schedule_day, now)
+        if plan_too_old:
+            hour = dispatch.SAFE_DEFAULT_HOUR
+        elif schedule_day is not None and schedule_day.valid and schedule_day.hour[now.hour].valid:
             hour = schedule_day.hour[now.hour]
             if hour_start:
                 for override in hour.provider_override:

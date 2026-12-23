@@ -21,6 +21,10 @@ PRICE_SOURCE_YESTERDAY = "yesterday"
 # an earlier hour, or priced like yesterday right after a start, before it
 # acts on that plan after all.
 PLAN_WAIT = timedelta(minutes=2)
+# A plan older than this, or from another day, isn't followed any more:
+# the dispatch falls back to the safe default (charge from PV only, feed
+# in) until the planning works again -- not yesterday's grid charge.
+PLAN_MAX_AGE = timedelta(hours=2)
 
 # Options flow: device physical specs (config.ini [General])
 # CONF_PV_POWER is not itself a form field -- it's computed from
