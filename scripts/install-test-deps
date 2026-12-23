@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Installs the test requirements (default requirements-test.txt), then
+# holds every package at the version Home Assistant itself ships with
+# (its package_constraints.txt). The test package doesn't pin all of
+# Home Assistant's dependencies, so a fresh install otherwise picks up
+# releases Home Assistant doesn't support yet (e.g. habluetooth 10 under
+# Home Assistant 2026.10, which broke every test).
+set -e
+
+requirements="${1:-requirements-test.txt}"
+
+pip install -r "$requirements"
+constraints=$(python -c 'import homeassistant, os; print(os.path.join(os.path.dirname(homeassistant.__file__), "package_constraints.txt"))')
+pip install -r "$requirements" -c "$constraints"

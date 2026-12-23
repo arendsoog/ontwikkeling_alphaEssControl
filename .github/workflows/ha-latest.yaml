@@ -1,0 +1,34 @@
+name: Newest Home Assistant
+
+# Weekly: the tests on the newest pytest-homeassistant-custom-component
+# (and so the newest Home Assistant it supports), instead of the version
+# pinned in requirements-test.txt. A red run means a Home Assistant update
+# breaks the integration, before it reaches production. Deprecation
+# warnings are listed at the end of the test log.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-newest-ha:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install the newest test package
+        run: |
+          grep -v '^pytest-homeassistant-custom-component' requirements-test.txt > requirements-newest.txt
+          echo pytest-homeassistant-custom-component >> requirements-newest.txt
+          bash scripts/install-test-deps requirements-newest.txt
+      - name: Home Assistant version under test
+        run: |
+          version=$(python -c 'import homeassistant.const as c; print(c.__version__)')
+          echo "Home Assistant $version" >> "$GITHUB_STEP_SUMMARY"
+          echo "Testing against Home Assistant $version"
+      - run: pytest -W default::DeprecationWarning tests
