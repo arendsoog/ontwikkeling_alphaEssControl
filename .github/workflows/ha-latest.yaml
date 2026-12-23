@@ -23,12 +23,17 @@ jobs:
           python-version: "3.14"
       - name: Install the newest test package
         run: |
+          # Pinned to its newest release, so pip takes the Home Assistant
+          # that release requires -- unpinned, pip takes the newest Home
+          # Assistant and falls back to an ancient test package without a
+          # pin on it.
+          newest=$(pip index versions pytest-homeassistant-custom-component | head -n 1 | sed 's/.*(\(.*\))/\1/')
           grep -v '^pytest-homeassistant-custom-component' requirements-test.txt > requirements-newest.txt
-          echo pytest-homeassistant-custom-component >> requirements-newest.txt
+          echo "pytest-homeassistant-custom-component==$newest" >> requirements-newest.txt
           bash scripts/install-test-deps requirements-newest.txt
       - name: Home Assistant version under test
         run: |
           version=$(python -c 'import homeassistant.const as c; print(c.__version__)')
-          echo "Home Assistant $version" >> "$GITHUB_STEP_SUMMARY"
+          echo "Home Assistant $version ($(pip show pytest-homeassistant-custom-component | grep ^Version))" >> "$GITHUB_STEP_SUMMARY"
           echo "Testing against Home Assistant $version"
       - run: pytest -W default::DeprecationWarning tests
