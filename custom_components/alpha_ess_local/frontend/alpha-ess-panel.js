@@ -3265,7 +3265,12 @@ const STYLE = `
     --line: var(--divider-color);
     --accent: var(--primary-color);
   }
+  /* Stays at the top while the page scrolls, like Home Assistant's own
+     header: on a phone the menu button is the way back to the sidebar. */
   .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 4;
     display: flex;
     align-items: center;
     height: var(--header-height, 56px);
